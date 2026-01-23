@@ -29,8 +29,9 @@ export async function POST(req: NextRequest) {
     };
 
     try {
+      // Using gemini-1.5-flash as requested for speed and cost
       const model = genAI.getGenerativeModel({ 
-        model: "gemini-1.5-pro",
+        model: "gemini-1.5-flash",
         generationConfig: {
           responseMimeType: "application/json",
         }
