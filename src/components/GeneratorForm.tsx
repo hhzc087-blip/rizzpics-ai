@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { Upload, Loader2, Sparkles, X, ImageIcon, ChevronDown, Wand2, Download } from "lucide-react";
+import { Upload, Loader2, Sparkles, X, ImageIcon, ChevronDown, Wand2, Download, TestTube2 } from "lucide-react";
 import { generateImage } from "@/lib/api";
+import { motion } from "framer-motion";
 
 const VIBES = [
   {
@@ -27,10 +28,19 @@ const VIBES = [
   }
 ];
 
+const SIMULATION_MODES = [
+  { id: "none", label: "No Simulation" },
+  { id: "beard", label: "Grow a Beard" },
+  { id: "jawline", label: "Chiseled Jawline" },
+  { id: "eyes", label: "Hunter Eyes" },
+  { id: "skin", label: "Clear Skin" },
+];
+
 const LOADING_STEPS = [
   "Analyzing facial structure...",
   "Optimizing jawline lighting...",
   "Injecting 100% Rizz...",
+  "Applying looksmaxxing filters...",
   "Rendering 8k texture...",
   "Finalizing masterpiece..."
 ];
@@ -41,6 +51,7 @@ export default function GeneratorForm() {
   const [gender, setGender] = useState("man");
   const [age, setAge] = useState<number>(25);
   const [selectedVibe, setSelectedVibe] = useState(VIBES[0].id);
+  const [simulation, setSimulation] = useState("none");
   const [isLoading, setIsLoading] = useState(false);
   const [resultImage, setResultImage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -126,8 +137,9 @@ export default function GeneratorForm() {
     try {
       const vibe = VIBES.find(v => v.id === selectedVibe);
       const promptOverride = vibe ? vibe.prompt(age, gender) : undefined;
+      const sim = simulation !== "none" ? simulation : undefined;
 
-      const result = await generateImage(file, gender, age, promptOverride);
+      const result = await generateImage(file, gender, age, promptOverride, sim);
       
       if (result.success && result.imageUrl) {
         // Flux via Replicate returns an array of output URLs
@@ -154,9 +166,9 @@ export default function GeneratorForm() {
           
           {/* Image Upload Zone */}
           <div 
-            className={`relative border-2 border-dashed rounded-2xl p-6 transition-all duration-300 group
+            className={`relative border-2 border-dashed rounded-2xl p-6 transition-all duration-300 group glass-panel
               ${previewUrl 
-                ? 'border-[var(--color-primary)] bg-[var(--color-muted)]/50' 
+                ? 'border-[var(--color-primary)] bg-[var(--color-primary)]/5' 
                 : 'border-[var(--color-border)] hover:border-[var(--color-primary)] hover:bg-[var(--color-muted)]'
               }`}
             onDragOver={handleDragOver}
@@ -171,7 +183,7 @@ export default function GeneratorForm() {
             />
             
             {previewUrl ? (
-              <div className="relative w-full aspect-[3/4] rounded-lg overflow-hidden bg-black/50">
+              <div className="relative w-full aspect-[3/4] rounded-lg overflow-hidden bg-black/50 box-glow">
                 <img src={previewUrl} alt="Preview" className="w-full h-full object-cover" />
                 <button 
                   onClick={(e) => {
@@ -185,10 +197,10 @@ export default function GeneratorForm() {
               </div>
             ) : (
               <div className="flex flex-col items-center justify-center py-12 text-center">
-                <div className="w-16 h-16 rounded-full bg-[var(--color-card)] border border-[var(--color-border)] flex items-center justify-center mb-4 group-hover:scale-110 transition-transform duration-300 shadow-lg">
-                  <Upload className="w-8 h-8 text-[var(--color-primary)]" />
+                <div className="w-16 h-16 rounded-full bg-[var(--color-card)] border border-[var(--color-border)] flex items-center justify-center mb-4 group-hover:scale-110 group-hover:border-[var(--color-primary)] transition-all duration-300 shadow-lg">
+                  <Upload className="w-8 h-8 text-[var(--color-muted-foreground)] group-hover:text-[var(--color-primary)] transition-colors" />
                 </div>
-                <h3 className="text-lg font-bold mb-1">Upload Selfie</h3>
+                <h3 className="text-lg font-bold mb-1 font-oswald tracking-wide">Upload Selfie</h3>
                 <p className="text-sm text-[var(--color-muted-foreground)] mb-4">
                   Drag & drop or click to browse <br/>
                   <span className="text-xs opacity-70">(JPG, PNG max 10MB)</span>
@@ -198,15 +210,15 @@ export default function GeneratorForm() {
           </div>
 
           {/* Form Inputs */}
-          <div className="space-y-4 p-6 bg-[var(--color-card)] border border-[var(--color-border)] rounded-2xl shadow-sm">
-            <h3 className="text-lg font-bold flex items-center gap-2 mb-2">
-              <Sparkles className="w-5 h-5 text-[var(--color-primary)]" />
+          <div className="space-y-4 p-6 glass-panel rounded-2xl shadow-sm">
+            <h3 className="text-lg font-bold flex items-center gap-2 mb-2 font-oswald tracking-wide text-[var(--color-primary)]">
+              <Sparkles className="w-5 h-5" />
               Customize Your Look
             </h3>
             
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <label className="text-sm font-medium text-[var(--color-muted-foreground)]">Your Gender</label>
+                <label className="text-sm font-medium text-[var(--color-muted-foreground)] uppercase tracking-wider text-xs">Your Gender</label>
                 <div className="relative">
                   <select 
                     value={gender}
@@ -222,7 +234,7 @@ export default function GeneratorForm() {
               </div>
 
               <div className="space-y-2">
-                <label className="text-sm font-medium text-[var(--color-muted-foreground)]">Your Age</label>
+                <label className="text-sm font-medium text-[var(--color-muted-foreground)] uppercase tracking-wider text-xs">Your Age</label>
                 <input 
                   type="number" 
                   value={age}
@@ -235,7 +247,7 @@ export default function GeneratorForm() {
             </div>
 
             <div className="space-y-2">
-              <label className="text-sm font-medium text-[var(--color-muted-foreground)]">Target Vibe</label>
+              <label className="text-sm font-medium text-[var(--color-muted-foreground)] uppercase tracking-wider text-xs">Target Vibe</label>
               <div className="grid grid-cols-2 gap-2">
                 {VIBES.map((vibe) => (
                   <button
@@ -249,17 +261,36 @@ export default function GeneratorForm() {
                   >
                     {vibe.label}
                     {selectedVibe === vibe.id && (
-                      <div className="absolute top-1/2 right-3 -translate-y-1/2 w-2 h-2 rounded-full bg-[var(--color-primary)]"></div>
+                      <div className="absolute top-1/2 right-3 -translate-y-1/2 w-2 h-2 rounded-full bg-[var(--color-primary)] box-glow"></div>
                     )}
                   </button>
                 ))}
               </div>
             </div>
 
+            <div className="space-y-2">
+              <label className="text-sm font-bold text-[var(--color-secondary)] flex items-center gap-2 uppercase tracking-wider text-xs">
+                <TestTube2 className="w-4 h-4" />
+                Simulation Mode
+              </label>
+              <div className="relative">
+                <select 
+                  value={simulation}
+                  onChange={(e) => setSimulation(e.target.value)}
+                  className="w-full appearance-none bg-[var(--color-muted)] border border-[var(--color-secondary)] rounded-xl px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-[var(--color-secondary)] focus:border-transparent transition-all"
+                >
+                  {SIMULATION_MODES.map((mode) => (
+                    <option key={mode.id} value={mode.id}>{mode.label}</option>
+                  ))}
+                </select>
+                <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-muted-foreground)] pointer-events-none" />
+              </div>
+            </div>
+
             <button 
               onClick={handleGenerate}
               disabled={isLoading || !file}
-              className="w-full mt-4 py-4 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold text-lg shadow-[0_0_20px_rgba(37,99,235,0.3)] disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none transition-all flex items-center justify-center gap-2 group"
+              className="w-full mt-4 py-4 rounded-xl bg-[var(--color-primary)] hover:bg-[var(--color-primary-dark)] text-black font-bold text-lg shadow-[0_0_20px_rgba(163,230,53,0.3)] disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none transition-all flex items-center justify-center gap-2 group uppercase tracking-wider font-oswald"
             >
               {isLoading ? (
                 <>
@@ -283,10 +314,15 @@ export default function GeneratorForm() {
         </div>
 
         {/* Right Column: Output */}
-        <div className="relative min-h-[400px] lg:h-full bg-[var(--color-card)] border border-[var(--color-border)] rounded-2xl overflow-hidden flex flex-col items-center justify-center p-8 shadow-inner">
+        <div className="relative min-h-[400px] lg:h-full glass-panel rounded-2xl overflow-hidden flex flex-col items-center justify-center p-8">
            {resultImage ? (
-             <div className="relative w-full h-full flex flex-col items-center animate-in fade-in duration-700">
-                <div className="relative w-full aspect-[3/4] rounded-xl overflow-hidden shadow-2xl border border-[var(--color-border)] group">
+             <motion.div 
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ duration: 0.5 }}
+                className="relative w-full h-full flex flex-col items-center"
+             >
+                <div className="relative w-full aspect-[3/4] rounded-xl overflow-hidden shadow-2xl border border-[var(--color-border)] group box-glow">
                   <img src={resultImage} alt="Generated Result" className="w-full h-full object-cover" />
                   
                   {/* Overlay Actions */}
@@ -296,7 +332,7 @@ export default function GeneratorForm() {
                       download={`rizzpics-${Date.now()}.jpg`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="w-full py-3 bg-white text-black font-bold rounded-lg flex items-center justify-center gap-2 hover:bg-gray-200 transition-colors"
+                      className="w-full py-3 bg-white text-black font-bold rounded-lg flex items-center justify-center gap-2 hover:bg-gray-200 transition-colors uppercase tracking-wider font-oswald"
                     >
                       <Download className="w-4 h-4" />
                       Download HD
@@ -304,10 +340,10 @@ export default function GeneratorForm() {
                   </div>
                 </div>
                 <div className="mt-6 text-center">
-                  <h3 className="text-xl font-bold text-white mb-1">Lookin' Good, King 👑</h3>
+                  <h3 className="text-xl font-bold text-white mb-1 font-oswald tracking-wide">Lookin' Good, King 👑</h3>
                   <p className="text-[var(--color-muted-foreground)]">Ready to crush it on Hinge?</p>
                 </div>
-             </div>
+             </motion.div>
            ) : (
              <div className="text-center w-full max-w-xs">
                 {isLoading ? (
@@ -324,14 +360,14 @@ export default function GeneratorForm() {
                      </div>
                      
                      <div className="w-full space-y-3">
-                       <h3 className="text-lg font-bold text-[var(--color-foreground)] animate-pulse min-h-[1.75rem]">
+                       <h3 className="text-lg font-bold text-white animate-pulse min-h-[1.75rem] font-oswald tracking-wide">
                          {LOADING_STEPS[loadingStepIndex]}
                        </h3>
                        
                        {/* Progress Bar */}
                        <div className="w-full h-2 bg-[var(--color-muted)] rounded-full overflow-hidden">
                          <div 
-                            className="h-full bg-gradient-to-r from-[var(--color-primary)] to-purple-500 transition-all duration-300 ease-out"
+                            className="h-full bg-[var(--color-primary)] transition-all duration-300 ease-out box-glow"
                             style={{ width: `${progress}%` }}
                          ></div>
                        </div>
@@ -343,10 +379,10 @@ export default function GeneratorForm() {
                   </div>
                 ) : (
                   <>
-                    <div className="w-20 h-20 mx-auto rounded-full bg-[var(--color-muted)] flex items-center justify-center mb-6 opacity-50">
+                    <div className="w-20 h-20 mx-auto rounded-full bg-[var(--color-muted)] flex items-center justify-center mb-6 opacity-50 border border-[var(--color-border)]">
                       <ImageIcon className="w-10 h-10 text-[var(--color-muted-foreground)]" />
                     </div>
-                    <h3 className="text-xl font-bold text-[var(--color-muted-foreground)] mb-2">Your Future Self Awaits</h3>
+                    <h3 className="text-xl font-bold text-[var(--color-muted-foreground)] mb-2 font-oswald tracking-wide">Your Future Self Awaits</h3>
                     <p className="text-sm text-[var(--color-muted-foreground)]/60">
                       Upload a photo and select a vibe to generate your AI-enhanced profile picture.
                     </p>

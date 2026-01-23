@@ -1,4 +1,10 @@
-export async function generateImage(userImage: File | string, gender: string = "man", age: number = 28, promptOverride?: string) {
+export async function generateImage(
+  userImage: File | string, 
+  gender: string = "man", 
+  age: number = 28, 
+  promptOverride?: string,
+  simulation?: string
+) {
   let imageInput = userImage;
 
   // If input is a File object, convert to base64 data URI
@@ -18,6 +24,7 @@ export async function generateImage(userImage: File | string, gender: string = "
       gender,
       age,
       promptOverride,
+      simulation,
     }),
   });
 

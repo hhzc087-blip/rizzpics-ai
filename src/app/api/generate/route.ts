@@ -6,6 +6,13 @@ const replicate = new Replicate({
   auth: process.env.REPLICATE_API_TOKEN,
 });
 
+const SIMULATION_PROMPTS: Record<string, string> = {
+  beard: "full groomed masculine beard, thick facial hair, rugged look",
+  jawline: "sharp defined jawline, hollow cheeks, chiseled chin, model facial structure, mewing results",
+  eyes: "hunter eyes, piercing gaze, deep set eyes, positive canthal tilt, confident stare",
+  skin: "flawless glass skin, clear complexion, glowing healthy skin, smooth texture, no acne"
+};
+
 export async function POST(req: NextRequest) {
   try {
     // 1. Validate Environment Variables
@@ -18,7 +25,7 @@ export async function POST(req: NextRequest) {
 
     // 2. Parse Request Body
     const body = await req.json();
-    const { userImage, gender = "man", age = 28, promptOverride } = body;
+    const { userImage, gender = "man", age = 28, promptOverride, simulation } = body;
 
     if (!userImage) {
       return NextResponse.json(
@@ -29,8 +36,16 @@ export async function POST(req: NextRequest) {
 
     // 3. Construct Prompt
     // Default "Suit & Bar" prompt as requested
-    const basePrompt = `A realistic photo of a ${age} year old ${gender} wearing a tailored navy suit, holding a whiskey glass, sitting in a dimly lit high-end bar, soft cinematic lighting, 8k, photorealistic, texture of skin`;
-    const finalPrompt = promptOverride || basePrompt;
+    let basePrompt = `A realistic photo of a ${age} year old ${gender} wearing a tailored navy suit, holding a whiskey glass, sitting in a dimly lit high-end bar, soft cinematic lighting, 8k, photorealistic, texture of skin`;
+    
+    // Add simulation prompt if selected
+    if (simulation && SIMULATION_PROMPTS[simulation]) {
+      basePrompt += `, ${SIMULATION_PROMPTS[simulation]}`;
+    }
+
+    const finalPrompt = promptOverride ? 
+      (simulation && SIMULATION_PROMPTS[simulation] ? `${promptOverride}, ${SIMULATION_PROMPTS[simulation]}` : promptOverride) 
+      : basePrompt;
 
     // 4. Call Replicate API (Flux.1 Dev)
     // We use image-to-image to preserve some identity/structure from the original selfie
