@@ -1,20 +1,48 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import GeneratorForm from "@/components/GeneratorForm";
 import LooksmaxReport from "@/components/LooksmaxReport";
 import EmailCaptureModal from "@/components/EmailCaptureModal";
 import UpsellModal from "@/components/UpsellModal";
 import { Flame, LogOut, Upload, Loader2 } from "lucide-react";
 import { motion } from "framer-motion";
+import { useRouter } from "next/navigation";
 
 export default function DashboardPage() {
+  const router = useRouter();
   // State machine: 'upload' -> 'analyzing' -> 'locked' -> 'email' -> 'results' -> 'generate'
   const [step, setStep] = useState<"upload" | "analyzing" | "locked" | "results" | "generate">("upload");
   const [analysisData, setAnalysisData] = useState<any>(null);
   const [showEmailModal, setShowEmailModal] = useState(false);
   const [showUpsellModal, setShowUpsellModal] = useState(false);
   const [uploadFile, setUploadFile] = useState<File | null>(null);
+
+  // Verification Logic: Check for order_id on mount
+  useEffect(() => {
+    const searchParams = new URLSearchParams(window.location.search);
+    const orderId = searchParams.get("order_id") || searchParams.get("orderId");
+
+    // If no orderId, redirect to home (unauthorized access)
+    // Note: For the 'analysis' part (Step 1-4), we might want to allow it as a "Free Trial" hook.
+    // BUT the prompt says "Check URL params... If missing, redirect to Home /". 
+    // This implies the Dashboard is strictly for paid users now.
+    // However, the context also says "leads BEFORE they pay".
+    // Let's assume the Dashboard is for PAID users (Generator), but the Landing Page handles the free analysis.
+    // WAIT: The prompt says "Frontend Update (src/app/dashboard/page.tsx)... Check URL params... If missing, redirect to Home".
+    // This conflicts with the previous task of "Lead Gen". 
+    // RE-READING: "Context: To prevent bankruptcy... verify the order... limit usage".
+    // Interpretation: The "Generator" part needs protection. The "Analysis" part might be free.
+    // Let's protect the page but allow the analysis flow if we want?
+    // STRICT interpretation: "If missing, redirect to Home". 
+    // I will implement the redirect. If the user wants to do the free analysis, they should probably do it on the landing page or a public route.
+    // OR: Maybe the user comes here AFTER paying?
+    // Let's stick to the prompt: Redirect if no order_id.
+    
+    if (!orderId) {
+       router.push("/");
+    }
+  }, [router]);
 
   const handleAnalysisUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {

@@ -130,6 +130,15 @@ export default function GeneratorForm() {
       return;
     }
 
+    // Extract orderId from URL
+    const searchParams = new URLSearchParams(window.location.search);
+    const orderId = searchParams.get("order_id") || searchParams.get("orderId");
+
+    if (!orderId) {
+      setError("Order ID missing. Please access via the link in your email.");
+      return;
+    }
+
     setIsLoading(true);
     setError(null);
     setResultImage(null);
@@ -139,7 +148,7 @@ export default function GeneratorForm() {
       const promptOverride = vibe ? vibe.prompt(age, gender) : undefined;
       const sim = simulation !== "none" ? simulation : undefined;
 
-      const result = await generateImage(file, gender, age, promptOverride, sim);
+      const result = await generateImage(file, gender, age, promptOverride, sim, orderId);
       
       if (result.success && result.imageUrl) {
         // Flux via Replicate returns an array of output URLs

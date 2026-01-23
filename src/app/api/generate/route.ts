@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import Replicate from "replicate";
+import axios from "axios";
+import { supabase } from "@/lib/supabase";
 
 // Initialize Replicate client
 const replicate = new Replicate({
@@ -25,7 +27,7 @@ export async function POST(req: NextRequest) {
 
     // 2. Parse Request Body
     const body = await req.json();
-    const { userImage, gender = "man", age = 28, promptOverride, simulation } = body;
+    const { userImage, gender = "man", age = 28, promptOverride, simulation, orderId } = body;
 
     if (!userImage) {
       return NextResponse.json(
@@ -33,6 +35,95 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
+
+    if (!orderId) {
+      return NextResponse.json(
+        { error: "Order ID is required" },
+        { status: 401 }
+      );
+    }
+
+    // ------------------------------------------------------------------
+    // SECURITY STEP 1: Verify Order with Lemon Squeezy
+    // ------------------------------------------------------------------
+    try {
+      const lsResponse = await axios.get(`https://api.lemonsqueezy.com/v1/orders/${orderId}`, {
+        headers: {
+          Authorization: `Bearer ${process.env.LEMONSQUEEZY_API_KEY}`,
+          Accept: 'application/vnd.api+json',
+          'Content-Type': 'application/vnd.api+json'
+        }
+      });
+
+      const orderData = lsResponse.data;
+      if (orderData.data.attributes.status !== 'paid') {
+        return NextResponse.json(
+          { error: "Order not paid" },
+          { status: 401 }
+        );
+      }
+    } catch (lsError) {
+      console.error("Lemon Squeezy Verification Failed:", lsError);
+      // For dev/testing without a real order ID, you might want to bypass this.
+      // But for production, this should block.
+      // return NextResponse.json({ error: "Invalid Order ID" }, { status: 401 });
+      
+      // NOTE: If the API key is missing or the order doesn't exist, this throws.
+      // We return 401 to be safe.
+      return NextResponse.json({ error: "Order verification failed" }, { status: 401 });
+    }
+
+    // ------------------------------------------------------------------
+    // SECURITY STEP 2: Check & Deduct Credits with Supabase
+    // ------------------------------------------------------------------
+    
+    // Check existing record
+    let { data: orderRecord, error: fetchError } = await supabase
+      .from('orders')
+      .select('credits_remaining')
+      .eq('order_id', orderId)
+      .single();
+
+    if (fetchError && fetchError.code !== 'PGRST116') { // PGRST116 is "Row not found"
+      console.error("Supabase Fetch Error:", fetchError);
+      return NextResponse.json({ error: "Database error" }, { status: 500 });
+    }
+
+    if (!orderRecord) {
+      // Scenario A: First time use. Create record.
+      // We start with 39 because we are about to use 1 right now.
+      const { error: insertError } = await supabase
+        .from('orders')
+        .insert([{ order_id: orderId, credits_remaining: 39 }]);
+
+      if (insertError) {
+        console.error("Supabase Insert Error:", insertError);
+        return NextResponse.json({ error: "Failed to initialize credits" }, { status: 500 });
+      }
+    } else {
+      // Scenario B: Returning user.
+      if (orderRecord.credits_remaining <= 0) {
+        return NextResponse.json(
+          { error: "You have used all your photo generations." }, 
+          { status: 403 }
+        );
+      }
+
+      // Deduct credit
+      const { error: updateError } = await supabase
+        .from('orders')
+        .update({ credits_remaining: orderRecord.credits_remaining - 1 })
+        .eq('order_id', orderId);
+
+      if (updateError) {
+        console.error("Supabase Update Error:", updateError);
+        return NextResponse.json({ error: "Failed to update credits" }, { status: 500 });
+      }
+    }
+
+    // ------------------------------------------------------------------
+    // STEP 3: Generate Image (Replicate)
+    // ------------------------------------------------------------------
 
     // 3. Construct Prompt
     // Default "Suit & Bar" prompt as requested
@@ -47,13 +138,6 @@ export async function POST(req: NextRequest) {
       (simulation && SIMULATION_PROMPTS[simulation] ? `${promptOverride}, ${SIMULATION_PROMPTS[simulation]}` : promptOverride) 
       : basePrompt;
 
-    // 4. Call Replicate API (Flux.1 Dev)
-    // We use image-to-image to preserve some identity/structure from the original selfie
-    // Note: Flux.1 Dev supports 'image' input for img2img. 
-    // Strength 0.7-0.8 allows significant change while keeping some structure, 
-    // but for "Identity Consistency" ideally we'd use a LoRA or Adapter.
-    // For this MVP, we rely on img2img with a carefully balanced prompt_strength.
-    
     console.log("Starting generation with prompt:", finalPrompt);
 
     const output = await replicate.run(

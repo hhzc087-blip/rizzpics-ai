@@ -3,7 +3,8 @@ export async function generateImage(
   gender: string = "man", 
   age: number = 28, 
   promptOverride?: string,
-  simulation?: string
+  simulation?: string,
+  orderId?: string
 ) {
   let imageInput = userImage;
 
@@ -25,6 +26,7 @@ export async function generateImage(
       age,
       promptOverride,
       simulation,
+      orderId,
     }),
   });
 
