@@ -1,9 +1,12 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { Upload, Loader2, Sparkles, X, ImageIcon, ChevronDown, Wand2, Download, TestTube2 } from "lucide-react";
+import { Upload, Loader2, Sparkles, X, ImageIcon, ChevronDown, Wand2, Download, TestTube2, RefreshCw } from "lucide-react";
 import { generateImage } from "@/lib/api";
 import { motion } from "framer-motion";
+import ScanningOverlay from "./ui/ScanningOverlay";
+import ResultSlider from "./ui/ResultSlider";
+import RecentGenerations from "./RecentGenerations";
 
 const VIBES = [
   {
@@ -36,13 +39,10 @@ const SIMULATION_MODES = [
   { id: "skin", label: "Clear Skin" },
 ];
 
-const LOADING_STEPS = [
-  "Analyzing facial structure...",
-  "Optimizing jawline lighting...",
-  "Injecting 100% Rizz...",
-  "Applying looksmaxxing filters...",
-  "Rendering 8k texture...",
-  "Finalizing masterpiece..."
+const QUICK_FIXES = [
+  { label: "Fix Eyes", prompt: "perfect symmetric eyes, highly detailed iris, sharp focus on eyes" },
+  { label: "Less AI Filter", prompt: "raw photography style, natural skin texture, slight imperfections, less smoothed" },
+  { label: "Better Lighting", prompt: "dramatic cinematic lighting, volumetric lighting, rim light, professional studio lighting" },
 ];
 
 export default function GeneratorForm() {
@@ -56,36 +56,29 @@ export default function GeneratorForm() {
   const [resultImage, setResultImage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   
-  // Loading state management
-  const [loadingStepIndex, setLoadingStepIndex] = useState(0);
-  const [progress, setProgress] = useState(0);
-
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // Local Storage Logic: Save resultImage when it changes
   useEffect(() => {
-    let stepInterval: NodeJS.Timeout;
-    let progressInterval: NodeJS.Timeout;
-
-    if (isLoading) {
-      setLoadingStepIndex(0);
-      setProgress(0);
-
-      // Cycle through steps
-      stepInterval = setInterval(() => {
-        setLoadingStepIndex((prev) => (prev < LOADING_STEPS.length - 1 ? prev + 1 : prev));
-      }, 2000);
-
-      // Smooth progress bar
-      progressInterval = setInterval(() => {
-        setProgress((prev) => (prev < 95 ? prev + 0.5 : prev)); // Cap at 95% until done
-      }, 50);
+    if (resultImage) {
+      try {
+        const stored = localStorage.getItem("rizzpics_history");
+        let history: string[] = stored ? JSON.parse(stored) : [];
+        
+        // Avoid duplicates at the top
+        if (history[0] !== resultImage) {
+          history.unshift(resultImage);
+          // Limit to 10
+          if (history.length > 10) history = history.slice(0, 10);
+          localStorage.setItem("rizzpics_history", JSON.stringify(history));
+          // Dispatch storage event for other components to update if needed
+          window.dispatchEvent(new Event("storage"));
+        }
+      } catch (e) {
+        console.error("Failed to save history", e);
+      }
     }
-
-    return () => {
-      clearInterval(stepInterval);
-      clearInterval(progressInterval);
-    };
-  }, [isLoading]);
+  }, [resultImage]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
@@ -124,7 +117,7 @@ export default function GeneratorForm() {
     }
   };
 
-  const handleGenerate = async () => {
+  const handleGenerate = async (additionalPrompt?: string) => {
     if (!file) {
       setError("Please upload a photo first.");
       return;
@@ -141,11 +134,19 @@ export default function GeneratorForm() {
 
     setIsLoading(true);
     setError(null);
-    setResultImage(null);
+    // Don't clear resultImage immediately if regenerating/fixing, allows for smoother transition? 
+    // Actually, standard behavior is to show loading state.
+    // We'll keep the old image visible until new one arrives? No, ScanningOverlay is better.
+    setResultImage(null); 
 
     try {
       const vibe = VIBES.find(v => v.id === selectedVibe);
-      const promptOverride = vibe ? vibe.prompt(age, gender) : undefined;
+      let promptOverride = vibe ? vibe.prompt(age, gender) : "";
+      
+      if (additionalPrompt) {
+        promptOverride += `, ${additionalPrompt}`;
+      }
+
       const sim = simulation !== "none" ? simulation : undefined;
 
       const result = await generateImage(file, gender, age, promptOverride, sim, orderId);
@@ -154,7 +155,6 @@ export default function GeneratorForm() {
         // Flux via Replicate returns an array of output URLs
         const imageUrl = Array.isArray(result.imageUrl) ? result.imageUrl[0] : result.imageUrl;
         setResultImage(imageUrl);
-        setProgress(100); // Finish progress
       } else {
         throw new Error("Failed to get image URL from response");
       }
@@ -297,7 +297,7 @@ export default function GeneratorForm() {
             </div>
 
             <button 
-              onClick={handleGenerate}
+              onClick={() => handleGenerate()}
               disabled={isLoading || !file}
               className="w-full mt-4 py-4 rounded-xl bg-[var(--color-primary)] hover:bg-[var(--color-primary-dark)] text-black font-bold text-lg shadow-[0_0_20px_rgba(163,230,53,0.3)] disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none transition-all flex items-center justify-center gap-2 group uppercase tracking-wider font-oswald"
             >
@@ -315,90 +315,71 @@ export default function GeneratorForm() {
             </button>
             
             {error && (
-              <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-sm text-center">
+              <motion.div 
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="p-4 rounded-xl bg-red-500/10 border border-red-500/50 text-red-400 text-sm text-center font-bold flex flex-col items-center gap-2"
+              >
+                <span className="text-2xl">⚠️</span>
                 {error}
-              </div>
+              </motion.div>
             )}
           </div>
         </div>
 
         {/* Right Column: Output */}
-        <div className="relative min-h-[400px] lg:h-full glass-panel rounded-2xl overflow-hidden flex flex-col items-center justify-center p-8">
-           {resultImage ? (
-             <motion.div 
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ duration: 0.5 }}
-                className="relative w-full h-full flex flex-col items-center"
-             >
-                <div className="relative w-full aspect-[3/4] rounded-xl overflow-hidden shadow-2xl border border-[var(--color-border)] group box-glow">
-                  <img src={resultImage} alt="Generated Result" className="w-full h-full object-cover" />
-                  
-                  {/* Overlay Actions */}
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-end p-6">
-                    <a 
-                      href={resultImage} 
-                      download={`rizzpics-${Date.now()}.jpg`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="w-full py-3 bg-white text-black font-bold rounded-lg flex items-center justify-center gap-2 hover:bg-gray-200 transition-colors uppercase tracking-wider font-oswald"
-                    >
-                      <Download className="w-4 h-4" />
-                      Download HD
-                    </a>
-                  </div>
-                </div>
-                <div className="mt-6 text-center">
-                  <h3 className="text-xl font-bold text-white mb-1 font-oswald tracking-wide">Lookin' Good, King 👑</h3>
-                  <p className="text-[var(--color-muted-foreground)]">Ready to crush it on Hinge?</p>
-                </div>
-             </motion.div>
-           ) : (
-             <div className="text-center w-full max-w-xs">
-                {isLoading ? (
-                  <div className="flex flex-col items-center gap-6 w-full">
-                     <div className="relative w-24 h-24">
-                       {/* Outer Ring */}
-                       <div className="absolute inset-0 rounded-full border-4 border-[var(--color-muted)]"></div>
-                       {/* Spinner Ring */}
-                       <div className="absolute inset-0 rounded-full border-4 border-[var(--color-primary)] border-t-transparent animate-spin"></div>
-                       {/* Pulse Icon */}
-                       <div className="absolute inset-0 flex items-center justify-center">
-                          <Sparkles className="w-8 h-8 text-[var(--color-primary)] animate-pulse" />
-                       </div>
-                     </div>
-                     
-                     <div className="w-full space-y-3">
-                       <h3 className="text-lg font-bold text-white animate-pulse min-h-[1.75rem] font-oswald tracking-wide">
-                         {LOADING_STEPS[loadingStepIndex]}
-                       </h3>
-                       
-                       {/* Progress Bar */}
-                       <div className="w-full h-2 bg-[var(--color-muted)] rounded-full overflow-hidden">
-                         <div 
-                            className="h-full bg-[var(--color-primary)] transition-all duration-300 ease-out box-glow"
-                            style={{ width: `${progress}%` }}
-                         ></div>
-                       </div>
-                       
-                       <p className="text-xs text-[var(--color-muted-foreground)]">
-                         Generating high-quality AI takes ~10s
-                       </p>
-                     </div>
-                  </div>
-                ) : (
-                  <>
-                    <div className="w-20 h-20 mx-auto rounded-full bg-[var(--color-muted)] flex items-center justify-center mb-6 opacity-50 border border-[var(--color-border)]">
-                      <ImageIcon className="w-10 h-10 text-[var(--color-muted-foreground)]" />
-                    </div>
-                    <h3 className="text-xl font-bold text-[var(--color-muted-foreground)] mb-2 font-oswald tracking-wide">Your Future Self Awaits</h3>
-                    <p className="text-sm text-[var(--color-muted-foreground)]/60">
-                      Upload a photo and select a vibe to generate your AI-enhanced profile picture.
-                    </p>
-                  </>
-                )}
-             </div>
-           )}
+        <div className="flex flex-col h-full">
+            <div className="relative min-h-[400px] flex-1 glass-panel rounded-2xl overflow-hidden flex flex-col items-center justify-center p-8">
+               {resultImage ? (
+                 <div className="w-full h-full flex flex-col">
+                   <div className="flex-1 min-h-0">
+                      <ResultSlider originalImage={previewUrl || ""} generatedImage={resultImage} />
+                   </div>
+                   
+                   {/* Quick Fix Section */}
+                   <div className="mt-6 border-t border-[var(--color-border)] pt-4 animate-in fade-in slide-in-from-bottom-5">
+                      <h4 className="text-xs font-bold text-[var(--color-muted-foreground)] uppercase tracking-wider mb-3 flex items-center gap-2">
+                        <RefreshCw className="w-3 h-3" />
+                        Not happy? Fix it:
+                      </h4>
+                      <div className="flex flex-wrap gap-2">
+                        {QUICK_FIXES.map((fix) => (
+                          <button
+                            key={fix.label}
+                            onClick={() => handleGenerate(fix.prompt)}
+                            disabled={isLoading}
+                            className="px-3 py-1.5 text-xs font-bold bg-[var(--color-muted)] hover:bg-[var(--color-primary)] hover:text-black border border-[var(--color-border)] rounded-full transition-all disabled:opacity-50"
+                          >
+                            {fix.label}
+                          </button>
+                        ))}
+                      </div>
+                   </div>
+                 </div>
+               ) : (
+                 <div className="text-center w-full max-w-xs h-full flex flex-col justify-center">
+                    {isLoading ? (
+                      <ScanningOverlay imageSrc={previewUrl || ""} />
+                    ) : (
+                      <>
+                        <div className="w-20 h-20 mx-auto rounded-full bg-[var(--color-muted)] flex items-center justify-center mb-6 opacity-50 border border-[var(--color-border)]">
+                          <ImageIcon className="w-10 h-10 text-[var(--color-muted-foreground)]" />
+                        </div>
+                        <h3 className="text-xl font-bold text-[var(--color-muted-foreground)] mb-2 font-oswald tracking-wide">Your Future Self Awaits</h3>
+                        <p className="text-sm text-[var(--color-muted-foreground)]/60">
+                          Upload a photo and select a vibe to generate your AI-enhanced profile picture.
+                        </p>
+                      </>
+                    )}
+                 </div>
+               )}
+            </div>
+
+            {/* Session History */}
+            <RecentGenerations 
+              currentImage={resultImage} 
+              onSelect={(url) => setResultImage(url)} 
+            />
         </div>
 
       </div>

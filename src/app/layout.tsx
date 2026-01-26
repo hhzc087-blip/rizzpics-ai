@@ -15,8 +15,11 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "RizzPics.ai - AI Dating Photo Fixer for Men",
-  description: "Stop Getting Left-Swiped. Turn Your Selfies into Dates.",
+  title: "RizzPics.ai - Turn Selfies into Dates",
+  description: "The #1 AI Photo Enhancer for Men. Fix your dating profile in seconds.",
+  icons: {
+    icon: "/logo.svg",
+  }
 };
 
 export default function RootLayout({

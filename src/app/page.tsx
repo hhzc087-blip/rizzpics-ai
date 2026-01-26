@@ -1,29 +1,67 @@
 "use client";
 
 import { useState } from "react";
-import { Upload, Check, Lock, Zap, User, Flame, ArrowRight } from "lucide-react";
+import { Upload, Check, Lock, Zap, User, Flame, ArrowRight, Menu, X } from "lucide-react";
 import RoastSection from "@/components/RoastSection";
+import LoginModal from "@/components/LoginModal";
+import Link from "next/link";
 
 export default function LandingPage() {
+  const [isLoginOpen, setIsLoginOpen] = useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+
   const scrollToPricing = () => {
     const pricingSection = document.getElementById("pricing");
     if (pricingSection) {
       pricingSection.scrollIntoView({ behavior: "smooth" });
+      setIsMobileMenuOpen(false);
     }
   };
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-between bg-[var(--color-background)] text-[var(--color-foreground)]">
       {/* Navbar */}
-      <nav className="w-full max-w-7xl mx-auto px-6 py-6 flex justify-between items-center">
+      <nav className="w-full max-w-7xl mx-auto px-6 py-6 flex justify-between items-center relative z-40">
         <div className="text-2xl font-bold tracking-tighter flex items-center gap-2">
           <Flame className="w-8 h-8 text-[var(--color-primary)]" />
           <span>RizzPics.ai</span>
         </div>
-        <button className="hidden md:block px-6 py-2 rounded-full border border-[var(--color-border)] hover:bg-[var(--color-muted)] transition-colors">
-          Log In
+        
+        {/* Desktop Menu */}
+        <div className="hidden md:flex items-center gap-6">
+           <button onClick={scrollToPricing} className="text-sm font-medium hover:text-[var(--color-primary)] transition-colors">Pricing</button>
+           <button 
+             onClick={() => setIsLoginOpen(true)}
+             className="px-6 py-2 rounded-full border border-[var(--color-border)] hover:bg-[var(--color-muted)] transition-colors cursor-pointer"
+           >
+             Log In
+           </button>
+        </div>
+
+        {/* Mobile Menu Toggle */}
+        <button 
+          className="md:hidden p-2 text-white"
+          onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+        >
+          {isMobileMenuOpen ? <X /> : <Menu />}
         </button>
       </nav>
+
+      {/* Mobile Menu Dropdown */}
+      {isMobileMenuOpen && (
+        <div className="fixed inset-0 z-30 bg-black/95 pt-24 px-6 flex flex-col items-center gap-8 md:hidden">
+          <button onClick={scrollToPricing} className="text-2xl font-bold hover:text-[var(--color-primary)]">Pricing</button>
+          <button 
+            onClick={() => {
+              setIsLoginOpen(true);
+              setIsMobileMenuOpen(false);
+            }}
+            className="text-2xl font-bold hover:text-[var(--color-primary)]"
+          >
+            Log In
+          </button>
+        </div>
+      )}
 
       {/* Hero Section */}
       <section className="w-full max-w-5xl mx-auto px-6 py-20 md:py-32 flex flex-col items-center text-center">
@@ -155,11 +193,18 @@ export default function LandingPage() {
             <Flame className="w-6 h-6 text-[var(--color-muted-foreground)]" />
             <span className="font-semibold text-[var(--color-muted-foreground)]">RizzPics.ai</span>
           </div>
+          <div className="flex gap-6 text-sm text-[var(--color-muted-foreground)]">
+            <Link href="/privacy" className="hover:text-white transition-colors">Privacy Policy</Link>
+            <Link href="/terms" className="hover:text-white transition-colors">Terms of Service</Link>
+          </div>
           <p className="text-sm text-[var(--color-muted-foreground)]">
             © {new Date().getFullYear()} RizzPics.ai. All rights reserved.
           </p>
         </div>
       </footer>
+
+      {/* Login Modal */}
+      <LoginModal isOpen={isLoginOpen} onClose={() => setIsLoginOpen(false)} />
     </main>
   );
 }
