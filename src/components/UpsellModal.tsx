@@ -46,7 +46,7 @@ export default function UpsellModal({ isOpen, onClose }: UpsellModalProps) {
                 
                 <button 
                   onClick={onClose}
-                  className="absolute top-4 right-4 p-2 hover:bg-black/10 rounded-full transition-colors text-black/60 hover:text-black"
+                  className="absolute top-4 right-4 p-2 hover:bg-black/10 rounded-full transition-colors text-black/60 hover:text-black cursor-pointer z-50"
                 >
                   <X className="w-5 h-5" />
                 </button>
